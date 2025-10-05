@@ -198,48 +198,66 @@
             doc.setLineWidth(2);
             doc.rect(10, 10, 190, 277);
             
-            // Title
+            // Load and add the birret image
+            const img = new Image();
+            img.onload = function() {
+                // Add the birret image at the top
+                doc.addImage(img, 'PNG', 75, 20, 60, 60);
+                
+                // Continue with the rest of the PDF generation
+                generatePDFContent(doc, formData);
+            };
+            img.onerror = function() {
+                // If image fails to load, continue without it
+                console.warn('Could not load birret.png image');
+                generatePDFContent(doc, formData);
+            };
+            img.src = 'img/birret.png';
+        }
+
+        function generatePDFContent(doc, formData) {
+            // Title (moved down to accommodate image)
             doc.setFontSize(24);
             doc.setFont("helvetica", "bold");
-            doc.text("El Birret de l'Estany", 105, 35, { align: "center" });
+            doc.text("El Birret de l'Estany", 105, 95, { align: "center" });
             
             // Subtitle
             doc.setFontSize(18);
             doc.setFont("helvetica", "normal");
-            doc.text("Correbars de Banyoles", 105, 45, { align: "center" });
+            doc.text("Correbars de Banyoles", 105, 105, { align: "center" });
             
             // Line separator
             doc.setLineWidth(1);
-            doc.line(20, 55, 190, 55);
+            doc.line(20, 115, 190, 115);
             
             // User information
             doc.setFontSize(14);
             doc.setFont("helvetica", "bold");
-            doc.text("Participant:", 20, 70);
+            doc.text("Participant:", 20, 130);
             doc.setFont("helvetica", "normal");
-            doc.text(`${formData.nom} ${formData.primerCognom} ${formData.segonCognom}`, 20, 80);
-            doc.text(`Talla samarreta: ${formData.talla}`, 20, 90);
+            doc.text(`${formData.nom} ${formData.primerCognom} ${formData.segonCognom}`, 20, 140);
+            doc.text(`Talla samarreta: ${formData.talla}`, 20, 150);
             
             // Event details
             doc.setFont("helvetica", "bold");
-            doc.text("Data i hora:", 20, 110);
+            doc.text("Data i hora:", 20, 170);
             doc.setFont("helvetica", "normal");
-            doc.text("17 d'Octubre, 2025 - 18:30h", 20, 120);
+            doc.text("17 d'Octubre, 2025 - 18:30h", 20, 180);
             
             doc.setFont("helvetica", "bold");
-            doc.text("Punt de sortida:", 20, 140);
+            doc.text("Punt de sortida:", 20, 200);
             doc.setFont("helvetica", "normal");
-            doc.text("Cafeteria Espai de Banyoles", 20, 150);
-            doc.text("Plaça de Perpinyà, 5, 17820", 20, 160);
-            doc.text("Banyoles", 20, 170);
+            doc.text("Cafeteria Espai de Banyoles", 20, 210);
+            doc.text("Plaça de Perpinyà, 5, 17820", 20, 220);
+            doc.text("Banyoles", 20, 230);
             
             // Generate QR Code
             const qrDataURL = generateQRCode(formData);
-            doc.addImage(qrDataURL, 'PNG', 140, 80, 40, 40);
+            doc.addImage(qrDataURL, 'PNG', 140, 140, 40, 40);
             
             // QR Code label
             doc.setFontSize(10);
-            doc.text("Escaneja per validar", 160, 130, { align: "center" });
+            doc.text("Escaneja per validar", 160, 190, { align: "center" });
             
             // Disclaimer
             doc.setFontSize(8);
