@@ -1,0 +1,28 @@
+I need an html file to run on github pages that dynamically generates a pdf that 
+represents a ticket for an event. The html file first asks you the characteristics of the 
+ticket (which should be in catalan):
+ - Nom
+ - Primer cognom
+ - Segon cognom
+ - Talla de la samarreta (S, M, L, XL)
+
+The ticket should include a QR code that will redirect to another url within the same 
+page and it will include the name and surnames and the t-shirt size. with a big button that
+will say "Validar entrada".
+
+The ticket should include the img/birret.png and the text saying the following characteristics:
+Title: El Birret de l'Estany
+Subtitle: Correbars de Banyoles
+Date and time:
+ 17 d'Octubre, 2025 - 18:30h
+Starting point:
+- Cafeteria Espai de Banyoles
+Address: Plaça de Perpinyà, 5, 17820
+City: Banyoles
+
+Then the ticket should include a disclaimer text at the bottom:
+"L'Organització no es responsabilitza de comportaments incívics o il·legals comesos pels assistents a l'esdeveniment.
+"Es reserva el dret d'admissió."
+
+The ticket should be generated as a pdf and it should be downloaded automatically when the user
+clicks on a button that says "Descarregar entrada".

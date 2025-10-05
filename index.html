@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generador d'Entrades - El Birret de l'Estany</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 2.2em;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+            color: #555;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+            box-sizing: border-box;
+            transition: border-color 0.3s;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .btn {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            padding: 15px 30px;
+            border: none;
+            border-radius: 8px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            width: 100%;
+            margin-top: 20px;
+            transition: transform 0.2s;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .validation-section {
+            display: none;
+            text-align: center;
+            padding: 40px;
+        }
+
+        .validation-btn {
+            background: #28a745;
+            color: white;
+            padding: 20px 40px;
+            border: none;
+            border-radius: 10px;
+            font-size: 24px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 20px;
+        }
+
+        .user-info {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+
+        .ticket-preview {
+            border: 2px dashed #ccc;
+            padding: 20px;
+            margin: 20px 0;
+            background: #f9f9f9;
+            border-radius: 10px;
+        }
+
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div id="form-section">
+            <h1>El Birret de l'Estany</h1>
+            <h2 style="text-align: center; color: #666; margin-bottom: 30px;">Correbars de Banyoles</h2>
+            
+            <form id="ticketForm">
+                <div class="form-group">
+                    <label for="nom">Nom:</label>
+                    <input type="text" id="nom" name="nom" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="primerCognom">Primer cognom:</label>
+                    <input type="text" id="primerCognom" name="primerCognom" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="segonCognom">Segon cognom:</label>
+                    <input type="text" id="segonCognom" name="segonCognom" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="talla">Talla de la samarreta:</label>
+                    <select id="talla" name="talla" required>
+                        <option value="">Selecciona una talla</option>
+                        <option value="S">S</option>
+                        <option value="M">M</option>
+                        <option value="L">L</option>
+                        <option value="XL">XL</option>
+                    </select>
+                </div>
+                
+                <button type="submit" class="btn" id="generateBtn">Descarregar entrada</button>
+            </form>
+        </div>
+
+        <div id="validation-section" class="validation-section">
+            <h2>Validació d'Entrada</h2>
+            <div class="user-info" id="userInfo"></div>
+            <button class="validation-btn" onclick="validateTicket()">Validar entrada</button>
+        </div>
+    </div>
+
+    <script>
+        let { jsPDF } = window.jspdf;
+
+        document.getElementById('ticketForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const formData = {
+                nom: document.getElementById('nom').value,
+                primerCognom: document.getElementById('primerCognom').value,
+                segonCognom: document.getElementById('segonCognom').value,
+                talla: document.getElementById('talla').value
+            };
+
+            generatePDF(formData);
+        });
+
+        function generateQRCode(data) {
+            const qr = qrcode(0, 'M');
+            const validationUrl = `${window.location.origin}${window.location.pathname}?validate=true&nom=${encodeURIComponent(data.nom)}&cognom1=${encodeURIComponent(data.primerCognom)}&cognom2=${encodeURIComponent(data.segonCognom)}&talla=${encodeURIComponent(data.talla)}`;
+            qr.addData(validationUrl);
+            qr.make();
+            return qr.createDataURL(8, 4);
+        }
+
+        function generatePDF(formData) {
+            const doc = new jsPDF();
+            
+            // Set font
+            doc.setFont("helvetica");
+            
+            // Add border
+            doc.setDrawColor(0);
+            doc.setLineWidth(2);
+            doc.rect(10, 10, 190, 277);
+            
+            // Title
+            doc.setFontSize(24);
+            doc.setFont("helvetica", "bold");
+            doc.text("El Birret de l'Estany", 105, 35, { align: "center" });
+            
+            // Subtitle
+            doc.setFontSize(18);
+            doc.setFont("helvetica", "normal");
+            doc.text("Correbars de Banyoles", 105, 45, { align: "center" });
+            
+            // Line separator
+            doc.setLineWidth(1);
+            doc.line(20, 55, 190, 55);
+            
+            // User information
+            doc.setFontSize(14);
+            doc.setFont("helvetica", "bold");
+            doc.text("Participant:", 20, 70);
+            doc.setFont("helvetica", "normal");
+            doc.text(`${formData.nom} ${formData.primerCognom} ${formData.segonCognom}`, 20, 80);
+            doc.text(`Talla samarreta: ${formData.talla}`, 20, 90);
+            
+            // Event details
+            doc.setFont("helvetica", "bold");
+            doc.text("Data i hora:", 20, 110);
+            doc.setFont("helvetica", "normal");
+            doc.text("17 d'Octubre, 2025 - 18:30h", 20, 120);
+            
+            doc.setFont("helvetica", "bold");
+            doc.text("Punt de sortida:", 20, 140);
+            doc.setFont("helvetica", "normal");
+            doc.text("Cafeteria Espai de Banyoles", 20, 150);
+            doc.text("Plaça de Perpinyà, 5, 17820", 20, 160);
+            doc.text("Banyoles", 20, 170);
+            
+            // Generate QR Code
+            const qrDataURL = generateQRCode(formData);
+            doc.addImage(qrDataURL, 'PNG', 140, 80, 40, 40);
+            
+            // QR Code label
+            doc.setFontSize(10);
+            doc.text("Escaneja per validar", 160, 130, { align: "center" });
+            
+            // Disclaimer
+            doc.setFontSize(8);
+            doc.setFont("helvetica", "italic");
+            const disclaimer1 = "L'Organització no es responsabilitza de comportaments incívics o il·legals";
+            const disclaimer2 = "comesos pels assistents a l'esdeveniment.";
+            const disclaimer3 = "Es reserva el dret d'admissió.";
+            
+            doc.text(disclaimer1, 105, 250, { align: "center" });
+            doc.text(disclaimer2, 105, 258, { align: "center" });
+            doc.text(disclaimer3, 105, 270, { align: "center" });
+            
+            // Save the PDF
+            const fileName = `entrada_${formData.nom}_${formData.primerCognom}.pdf`;
+            doc.save(fileName);
+        }
+
+        // Check if this is a validation URL
+        window.addEventListener('load', function() {
+            const urlParams = new URLSearchParams(window.location.search);
+            if (urlParams.get('validate') === 'true') {
+                showValidationSection(urlParams);
+            }
+        });
+
+        function showValidationSection(urlParams) {
+            document.getElementById('form-section').style.display = 'none';
+            document.getElementById('validation-section').style.display = 'block';
+            
+            const userInfo = document.getElementById('userInfo');
+            userInfo.innerHTML = `
+                <h3>Informació del participant:</h3>
+                <p><strong>Nom:</strong> ${decodeURIComponent(urlParams.get('nom') || '')}</p>
+                <p><strong>Cognoms:</strong> ${decodeURIComponent(urlParams.get('cognom1') || '')} ${decodeURIComponent(urlParams.get('cognom2') || '')}</p>
+                <p><strong>Talla samarreta:</strong> ${decodeURIComponent(urlParams.get('talla') || '')}</p>
+            `;
+        }
+
+        function validateTicket() {
+            alert('Entrada validada correctament! ✅');
+        }
+    </script>
+</body>
+</html>
