@@ -6,6 +6,7 @@
     <title>Generador d'Entrades - El Birret de l'Estany</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jsrsasign/10.8.6/jsrsasign-all-min.js"></script>
     <style>
         body {
             font-family: 'Arial', sans-serif;
@@ -99,6 +100,35 @@
             margin-top: 20px;
         }
 
+        .validation-result {
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 10px;
+            font-weight: bold;
+            text-align: center;
+        }
+
+        .valid {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .invalid {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .error-message {
+            background: #fff3cd;
+            color: #856404;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 10px 0;
+            border: 1px solid #ffeaa7;
+        }
+
         .user-info {
             background: #f8f9fa;
             padding: 20px;
@@ -159,12 +189,35 @@
         <div id="validation-section" class="validation-section">
             <h2>Validació d'Entrada</h2>
             <div class="user-info" id="userInfo"></div>
+            <div id="validationResult"></div>
             <button class="validation-btn" onclick="validateTicket()">Validar entrada</button>
         </div>
     </div>
 
     <script>
         let { jsPDF } = window.jspdf;
+
+        // HARDCODED PUBLIC KEY - Replace this with your actual public key
+        const PUBLIC_KEY = `-----BEGIN PUBLIC KEY-----
+MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArsun4L2Qi2HmKRDrjsmJ
+EkTyWq9MvPA0RXgPUJoZw1DoztrwSfbKsCOLpiiY2x8H9TS+NaUZ+zGMW8kiYdkb
+NxxiyLIo5M0Q8jHPF0VNpLveiw0sL6vjH3WJZk4ipOtMqw1RyBsv0qh0o2kGMXrg
+g1qqWBcsEQTrzLOf5cc4jL3bMpUN1RdX+1O6ZosF8Lp0lSWpAPAVBi89l5T6B8cl
+lovHIaqNIr3EZ/rjwyAKVstWeaXsJsD7tqWmM0aL4kQtJUeam+J5Dd+oqoF6JPsR
+J/meBaJSY2ik6uMIG59h+NKueDujM1VGlz7xdLwkVstf9VThcLBjdsywMJsSZjZ6
+JQIDAQAB
+-----END PUBLIC KEY-----`;
+
+        // Get private key from URL parameter
+        const urlParams = new URLSearchParams(window.location.search);
+        const privateKeyParam = urlParams.get('privateKey');
+
+        // Check if we have a private key for signing
+        if (!privateKeyParam && !urlParams.get('validate')) {
+            document.body.insertAdjacentHTML('afterbegin', 
+                '<div class="error-message">⚠️ Avís: No s\'ha proporcionat la clau privada. Les entrades no podran ser signades. Afegeix ?privateKey=YOUR_PRIVATE_KEY a la URL.</div>'
+            );
+        }
 
         document.getElementById('ticketForm').addEventListener('submit', function(e) {
             e.preventDefault();
@@ -179,9 +232,61 @@
             generatePDF(formData);
         });
 
-        function generateQRCode(data) {
+        function signTicketData(formData) {
+            if (!privateKeyParam) {
+                console.warn('No private key available for signing');
+                return null;
+            }
+
+            try {
+                const timestamp = new Date().toISOString();
+                const dataToSign = `${formData.nom}|${formData.primerCognom}|${formData.segonCognom}|${formData.talla}|${timestamp}`;
+                
+                // Create signature using jsrsasign
+                const key = KEYUTIL.getKey(privateKeyParam);
+                const sig = new KJUR.crypto.Signature({"alg": "SHA256withRSA"});
+                sig.init(key);
+                sig.updateString(dataToSign);
+                const signature = sig.sign();
+                
+                return {
+                    data: dataToSign,
+                    signature: signature,
+                    timestamp: timestamp
+                };
+            } catch (error) {
+                console.error('Error signing ticket data:', error);
+                return null;
+            }
+        }
+
+        function verifyTicketSignature(data, signature) {
+            try {
+                const key = KEYUTIL.getKey(PUBLIC_KEY);
+                const sig = new KJUR.crypto.Signature({"alg": "SHA256withRSA"});
+                sig.init(key);
+                sig.updateString(data);
+                return sig.verify(signature);
+            } catch (error) {
+                console.error('Error verifying signature:', error);
+                return false;
+            }
+        }
+
+        function generateQRCode(formData) {
             const qr = qrcode(0, 'M');
-            const validationUrl = `${window.location.origin}${window.location.pathname}?validate=true&nom=${encodeURIComponent(data.nom)}&cognom1=${encodeURIComponent(data.primerCognom)}&cognom2=${encodeURIComponent(data.segonCognom)}&talla=${encodeURIComponent(data.talla)}`;
+            
+            // Sign the ticket data
+            const signedData = signTicketData(formData);
+            
+            let validationUrl;
+            if (signedData) {
+                validationUrl = `${window.location.origin}${window.location.pathname}?validate=true&nom=${encodeURIComponent(formData.nom)}&cognom1=${encodeURIComponent(formData.primerCognom)}&cognom2=${encodeURIComponent(formData.segonCognom)}&talla=${encodeURIComponent(formData.talla)}&data=${encodeURIComponent(signedData.data)}&signature=${encodeURIComponent(signedData.signature)}`;
+            } else {
+                // Fallback without signature
+                validationUrl = `${window.location.origin}${window.location.pathname}?validate=true&nom=${encodeURIComponent(formData.nom)}&cognom1=${encodeURIComponent(formData.primerCognom)}&cognom2=${encodeURIComponent(formData.segonCognom)}&talla=${encodeURIComponent(formData.talla)}&unsigned=true`;
+            }
+            
             qr.addData(validationUrl);
             qr.make();
             return qr.createDataURL(8, 4);
@@ -294,10 +399,48 @@
                 <p><strong>Cognoms:</strong> ${decodeURIComponent(urlParams.get('cognom1') || '')} ${decodeURIComponent(urlParams.get('cognom2') || '')}</p>
                 <p><strong>Talla samarreta:</strong> ${decodeURIComponent(urlParams.get('talla') || '')}</p>
             `;
+
+            // Store validation data for later use
+            window.validationData = {
+                data: urlParams.get('data'),
+                signature: urlParams.get('signature'),
+                unsigned: urlParams.get('unsigned') === 'true'
+            };
         }
 
         function validateTicket() {
-            alert('Entrada validada correctament! ✅');
+            const resultDiv = document.getElementById('validationResult');
+            
+            if (window.validationData.unsigned) {
+                resultDiv.innerHTML = '<div class="validation-result invalid">⚠️ Entrada no signada - No es pot verificar l\'autenticitat</div>';
+                return;
+            }
+            
+            if (!window.validationData.data || !window.validationData.signature) {
+                resultDiv.innerHTML = '<div class="validation-result invalid">❌ Dades de validació incorrectes</div>';
+                return;
+            }
+
+            const isValid = verifyTicketSignature(
+                decodeURIComponent(window.validationData.data),
+                decodeURIComponent(window.validationData.signature)
+            );
+
+            if (isValid) {
+                // Parse the timestamp from the signed data
+                const dataParts = decodeURIComponent(window.validationData.data).split('|');
+                const timestamp = dataParts[4];
+                const ticketDate = new Date(timestamp);
+                
+                resultDiv.innerHTML = `
+                    <div class="validation-result valid">
+                        ✅ Entrada vàlida i autenticada
+                        <br><small>Emesa: ${ticketDate.toLocaleString('ca-ES')}</small>
+                    </div>
+                `;
+            } else {
+                resultDiv.innerHTML = '<div class="validation-result invalid">❌ Entrada invàlida o falsificada</div>';
+            }
         }
     </script>
 </body>

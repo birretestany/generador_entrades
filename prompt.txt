@@ -26,3 +26,17 @@ Then the ticket should include a disclaimer text at the bottom:
 
 The ticket should be generated as a pdf and it should be downloaded automatically when the user
 clicks on a button that says "Descarregar entrada".
+
+----------
+
+Ticket security code generation algorithm:
+I'd like to use public key criptography to check the validity of the ticket. The idea would be
+the following:
+- There will be a key pair (public and private key) that will be used to sign ticket data and
+  verify the signature.
+- The private key will be used to sign the ticket data (name, surnames, t-shirt size, and a timestamp)
+  when the ticket is generated. This signature will be included in the QR code.
+- The public key will be used to verify the signature when the ticket is validated.
+- The private key will be passed as GET variable to the html file, so it can be used to sign the ticket data.
+- The public key will be hardcoded in the html file, so it can be used to verify the signature.
+Also, I'd like to know how to generate the key pair (public and private key)
